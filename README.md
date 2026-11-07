@@ -15,7 +15,7 @@ The HTTP server holds one lock for a complete request. Other requests wait.
 The first experiment shows what happens to throughput and latency when more
 clients use this serial server.
 
-## Start the server
+## Terminal 1: Start the server
 
 Use Python 3.12 and an NVIDIA GPU. Install the dependencies once:
 
@@ -36,18 +36,21 @@ python -m benchmarks.server --model-path "$MODEL_PATH" --port 18080
 On another GPU host, set `MODEL_PATH` to the local Qwen3-1.7B snapshot. Use model
 revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e` for comparisons.
 
-## Run GuideLLM
+## Terminal 2: Run the short benchmark
 
 These commands use the options in the
 [GuideLLM benchmark guide](https://vllm-project.github.io/guidellm/0.8.1/getting-started/benchmark/).
 GuideLLM creates synthetic prompts, sends requests, measures performance, and
 writes the reports. There is no custom benchmark runner or dataset preparation.
 
-Open a second terminal on the same GPU host. Run the same `cd`, `source`, and
-`export MODEL_PATH` commands above. Then run:
+Open a second terminal on the same GPU host. Copy this complete block:
 
 ```bash
-guidellm run \
+cd /workspace/nanovllm_from_scratch
+source /venv/main/bin/activate
+export MODEL_PATH=/workspace/.hf_home/hub/models--Qwen--Qwen3-1.7B/snapshots/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
+
+python -m guidellm run \
   --backend kind=openai_http,target=http://127.0.0.1:18080,request_format=/v1/completions \
   --tokenizer "kind=huggingface_auto,model=$MODEL_PATH" \
   --data kind=synthetic_text,prompt_tokens=32,output_tokens=64 \
@@ -73,24 +76,40 @@ requests fixed output lengths with `ignore_eos`. The adapter reports actual inpu
 and output token counts in the response usage field. Tokenization and text
 streaming are included in the measured service.
 
-## Change the workload
+## Run the long-prompt benchmark
 
-For long prompts, replace the `--data` line with:
-
-```bash
-  --data kind=synthetic_text,prompt_tokens=2048,output_tokens=16
-```
-
-Change the output filenames to `long.json` and `long.html`.
-
-For varied prompt lengths, use GuideLLM's built-in length distribution:
+Use terminal 2 after the short benchmark finishes:
 
 ```bash
-  --data kind=synthetic_text,prompt_tokens=1024,prompt_tokens_stdev=768,prompt_tokens_min=32,prompt_tokens_max=2048,output_tokens=32
+python -m guidellm run \
+  --backend kind=openai_http,target=http://127.0.0.1:18080,request_format=/v1/completions \
+  --tokenizer "kind=huggingface_auto,model=$MODEL_PATH" \
+  --data kind=synthetic_text,prompt_tokens=2048,output_tokens=16 \
+  --profile '{"kind":"concurrent","streams":[1,2,4,8,16]}' \
+  --constraint kind=max_requests,count=32 \
+  --seed kind=static,value=42 \
+  --output kind=json,path=benchmarks/results/long.json \
+  --output kind=html,path=benchmarks/results/long.html
 ```
 
-Change the output filenames to `mixed.json` and `mixed.html`. This workload varies
-prompt lengths. It uses 32 output tokens per request.
+## Run the variable-length benchmark
+
+Use terminal 2 after the previous benchmark finishes:
+
+```bash
+python -m guidellm run \
+  --backend kind=openai_http,target=http://127.0.0.1:18080,request_format=/v1/completions \
+  --tokenizer "kind=huggingface_auto,model=$MODEL_PATH" \
+  --data kind=synthetic_text,prompt_tokens=1024,prompt_tokens_stdev=768,prompt_tokens_min=32,prompt_tokens_max=2048,output_tokens=32 \
+  --profile '{"kind":"concurrent","streams":[1,2,4,8,16]}' \
+  --constraint kind=max_requests,count=32 \
+  --seed kind=static,value=42 \
+  --output kind=json,path=benchmarks/results/mixed.json \
+  --output kind=html,path=benchmarks/results/mixed.html
+```
+
+GuideLLM varies the prompt lengths with its built-in distribution. Each request
+uses 32 output tokens.
 
 Run one benchmark at a time. For each engine commit, keep the same GuideLLM
 version, command, model snapshot, and GPU. Restart the server before each run to
