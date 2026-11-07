@@ -1,0 +1,348 @@
+{
+  "model": {
+    "model_path": "/workspace/.hf_home/hub/models--Qwen--Qwen3-1.7B/snapshots/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+    "config": {
+      "vocab_size": 151936,
+      "max_position_embeddings": 40960,
+      "hidden_size": 2048,
+      "intermediate_size": 6144,
+      "num_hidden_layers": 28,
+      "num_attention_heads": 16,
+      "use_sliding_window": false,
+      "sliding_window": null,
+      "max_window_layers": 28,
+      "num_key_value_heads": 8,
+      "head_dim": 128,
+      "hidden_act": "silu",
+      "initializer_range": 0.02,
+      "rms_norm_eps": 1e-06,
+      "use_cache": true,
+      "rope_theta": 1000000,
+      "rope_scaling": null,
+      "attention_bias": false,
+      "attention_dropout": 0.0,
+      "layer_types": [
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention",
+        "full_attention"
+      ],
+      "return_dict": true,
+      "output_hidden_states": false,
+      "torchscript": false,
+      "dtype": "bfloat16",
+      "pruned_heads": {},
+      "tie_word_embeddings": true,
+      "chunk_size_feed_forward": 0,
+      "is_encoder_decoder": false,
+      "is_decoder": false,
+      "cross_attention_hidden_size": null,
+      "add_cross_attention": false,
+      "tie_encoder_decoder": false,
+      "architectures": [
+        "Qwen3ForCausalLM"
+      ],
+      "finetuning_task": null,
+      "id2label": {
+        "0": "LABEL_0",
+        "1": "LABEL_1"
+      },
+      "label2id": {
+        "LABEL_0": 0,
+        "LABEL_1": 1
+      },
+      "task_specific_params": null,
+      "problem_type": null,
+      "tokenizer_class": null,
+      "prefix": null,
+      "bos_token_id": 151643,
+      "pad_token_id": null,
+      "eos_token_id": 151645,
+      "sep_token_id": null,
+      "decoder_start_token_id": null,
+      "max_length": 20,
+      "min_length": 0,
+      "do_sample": false,
+      "early_stopping": false,
+      "num_beams": 1,
+      "temperature": 1.0,
+      "top_k": 50,
+      "top_p": 1.0,
+      "typical_p": 1.0,
+      "repetition_penalty": 1.0,
+      "length_penalty": 1.0,
+      "no_repeat_ngram_size": 0,
+      "encoder_no_repeat_ngram_size": 0,
+      "bad_words_ids": null,
+      "num_return_sequences": 1,
+      "output_scores": false,
+      "return_dict_in_generate": false,
+      "forced_bos_token_id": null,
+      "forced_eos_token_id": null,
+      "remove_invalid_values": false,
+      "exponential_decay_length_penalty": null,
+      "suppress_tokens": null,
+      "begin_suppress_tokens": null,
+      "num_beam_groups": 1,
+      "diversity_penalty": 0.0,
+      "_name_or_path": "",
+      "transformers_version": "4.57.6",
+      "model_type": "qwen3",
+      "tf_legacy_loss": false,
+      "use_bfloat16": false,
+      "output_attentions": false
+    },
+    "torch": "2.9.1+cu128",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "dtype": "torch.bfloat16",
+    "sampling": "nano-vLLM Sampler, temperature 0.6, seed 42",
+    "files": {
+      "config.json": "1ddb5b89ebc90dcb417a45c213d818577e65976454d29385c8f6140771d95197",
+      "model-00001-of-00002.safetensors": "169ad53ec313c3a34b06c0809216e4fc072cce444a5d4ff2b59690d064130ed5",
+      "model-00002-of-00002.safetensors": "912becff8d60672aa8628ef08c05898d9adf17c2ad4ae3caf99b065622fdeff9"
+    }
+  },
+  "full_history": true,
+  "eos_stop": true,
+  "serial_http": true,
+  "streamed_requests": 6,
+  "comparisons": [
+    {
+      "dtype": "torch.float32",
+      "length": 1,
+      "max_abs_error": 1.049041748046875e-05,
+      "relative_rms": 9.191037975142535e-07,
+      "cosine": 1.0,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.float32",
+      "length": 2,
+      "max_abs_error": 8.58306884765625e-06,
+      "relative_rms": 2.4592253566879663e-07,
+      "cosine": 1.0,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.float32",
+      "length": 3,
+      "max_abs_error": 7.62939453125e-06,
+      "relative_rms": 2.5510240675430396e-07,
+      "cosine": 1.0,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.float32",
+      "length": 4,
+      "max_abs_error": 1.0013580322265625e-05,
+      "relative_rms": 3.8365331533896097e-07,
+      "cosine": 0.9999999403953552,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.float32",
+      "length": 7,
+      "max_abs_error": 9.5367431640625e-06,
+      "relative_rms": 3.1038393899507355e-07,
+      "cosine": 1.0,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.float32",
+      "length": 8,
+      "max_abs_error": 8.58306884765625e-06,
+      "relative_rms": 3.197772286966938e-07,
+      "cosine": 1.0,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.float32",
+      "length": 9,
+      "max_abs_error": 2.288818359375e-05,
+      "relative_rms": 4.940998223901261e-07,
+      "cosine": 1.0,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.float32",
+      "length": 10,
+      "max_abs_error": 1.52587890625e-05,
+      "relative_rms": 8.142453111759096e-07,
+      "cosine": 1.0000001192092896,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.float32",
+      "length": 32,
+      "max_abs_error": 1.9073486328125e-05,
+      "relative_rms": 6.736912041560572e-07,
+      "cosine": 1.0,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.float32",
+      "length": 33,
+      "max_abs_error": 1.811981201171875e-05,
+      "relative_rms": 6.333650048873096e-07,
+      "cosine": 1.0,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.float32",
+      "length": 34,
+      "max_abs_error": 2.0503997802734375e-05,
+      "relative_rms": 5.362136334952083e-07,
+      "cosine": 0.9999998807907104,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.float32",
+      "length": 35,
+      "max_abs_error": 2.6702880859375e-05,
+      "relative_rms": 6.981843512221531e-07,
+      "cosine": 1.0,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "length": 1,
+      "max_abs_error": 0.125,
+      "relative_rms": 0.006189692299813032,
+      "cosine": 0.9999825954437256,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "length": 2,
+      "max_abs_error": 0.1875,
+      "relative_rms": 0.005582880228757858,
+      "cosine": 0.9999892711639404,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "length": 3,
+      "max_abs_error": 0.125,
+      "relative_rms": 0.004103327635675669,
+      "cosine": 0.9999918341636658,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "length": 4,
+      "max_abs_error": 0.15625,
+      "relative_rms": 0.004713309463113546,
+      "cosine": 0.9999909400939941,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "length": 7,
+      "max_abs_error": 0.1875,
+      "relative_rms": 0.004862076602876186,
+      "cosine": 0.9999887943267822,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "length": 8,
+      "max_abs_error": 0.1875,
+      "relative_rms": 0.0057208421640098095,
+      "cosine": 0.9999853372573853,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "length": 9,
+      "max_abs_error": 0.140625,
+      "relative_rms": 0.006358716636896133,
+      "cosine": 0.9999892711639404,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "length": 10,
+      "max_abs_error": 0.26953125,
+      "relative_rms": 0.028780434280633926,
+      "cosine": 0.999705970287323,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "length": 32,
+      "max_abs_error": 0.109375,
+      "relative_rms": 0.004867438226938248,
+      "cosine": 0.9999911189079285,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "length": 33,
+      "max_abs_error": 0.1875,
+      "relative_rms": 0.007839629426598549,
+      "cosine": 0.9999823570251465,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "length": 34,
+      "max_abs_error": 0.1875,
+      "relative_rms": 0.01131503377109766,
+      "cosine": 0.999987781047821,
+      "argmax_equal": true
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "length": 35,
+      "max_abs_error": 0.1875,
+      "relative_rms": 0.005230074282735586,
+      "cosine": 0.9999864101409912,
+      "argmax_equal": true
+    }
+  ],
+  "upstream_bf16": [
+    {
+      "length": 1,
+      "max_abs_error": 0.0
+    },
+    {
+      "length": 7,
+      "max_abs_error": 0.0
+    },
+    {
+      "length": 32,
+      "max_abs_error": 0.0
+    }
+  ],
+  "argmax_agreement": 24,
+  "fp32_tolerance": {
+    "atol": 0.0001,
+    "rtol": 0.0001
+  },
+  "bf16_comparison": "Informational drift versus HF; FP32 is the independent numerical gate"
+}
