@@ -1,149 +1,160 @@
 # nano-vLLM from scratch
 
-Build nano-vLLM one measured commit at a time. Keep engine code in `nanovllm/`.
-Keep the server adapter and validation code in `benchmarks/`. The final engine
-must match upstream commit
+Build nano-vLLM one measured commit at a time. Engine code belongs in `nanovllm/`.
+The final engine must match upstream commit
 [`bb823b3e06983d71485a8e1f23715ebd87d98ef8`](https://github.com/GeeeekExplorer/nano-vllm/tree/bb823b3e06983d71485a8e1f23715ebd87d98ef8).
+
+See [PLAN.md](PLAN.md) for the implementation order and the scope of each commit.
 
 ## Commit 0
 
-`LLMEngine` and `ModelRunner` use nano-vLLM's Qwen3 classes, layers, and weight
-loader. The model runs on one GPU. Each output token requires a new forward pass
-through the full token history. There is no KV cache yet.
+`LLMEngine` and `ModelRunner` use nano-vLLM's Qwen3 classes, layers, and loader.
+Each output token requires a forward pass through the full history. There is no
+KV cache. The server holds one lock for a complete request; other requests wait.
 
-The HTTP server holds one lock for a complete request. Other requests wait.
-The first experiment shows what happens to throughput and latency when more
-clients use this serial server.
+`benchmarks/server.py` supplies the FastAPI completions endpoint.
+`benchmarks/check.py` compares model logits with Hugging Face.
+GuideLLM supplies all benchmark logic.
 
-## Terminal 1: Start the server
+## Start nano-vLLM
 
-Use Python 3.12 and an NVIDIA GPU. Install the dependencies once:
-
-```bash
-python -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cu128
-python -m pip install -r requirements.txt
-```
-
-On the current GPU, the dependencies and model are already installed. Run:
+On the current GPU, run:
 
 ```bash
 cd /workspace/nanovllm_from_scratch
 source /venv/main/bin/activate
+python -m pip install -r requirements.txt
 export MODEL_PATH=/workspace/.hf_home/hub/models--Qwen--Qwen3-1.7B/snapshots/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
 python -m benchmarks.server --model-path "$MODEL_PATH" --port 18080
 ```
 
-On another GPU host, set `MODEL_PATH` to the local Qwen3-1.7B snapshot. Use model
-revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e` for comparisons.
+For another GPU host, use Python 3.12 and CUDA-enabled PyTorch 2.9.1. Set
+`MODEL_PATH` to the same Qwen3-1.7B snapshot. The model revision is
+`70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`.
 
-## Terminal 2: Run the short benchmark
+## Start vLLM
 
-These commands use the options in the
-[GuideLLM benchmark guide](https://vllm-project.github.io/guidellm/0.8.1/getting-started/benchmark/).
-GuideLLM creates synthetic prompts, sends requests, measures performance, and
-writes the reports. There is no custom benchmark runner or dataset preparation.
+Run the servers one at a time on the same GPU. Stop nano-vLLM with Ctrl-C first.
+The tested reference is vLLM 0.11.2 with PyTorch 2.9.0/CUDA 12.8. Create its
+separate environment once:
 
-Open a second terminal on the same GPU host. Copy this complete block:
+```bash
+uv venv --python 3.12 /workspace/.venv-vllm
+uv pip install --python /workspace/.venv-vllm/bin/python --torch-backend=cu128 vllm==0.11.2
+```
+
+Then start it with the same model snapshot:
+
+```bash
+source /workspace/.venv-vllm/bin/activate
+export MODEL_PATH=/workspace/.hf_home/hub/models--Qwen--Qwen3-1.7B/snapshots/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
+vllm serve "$MODEL_PATH" --dtype bfloat16 --generation-config vllm --seed 42 --host 127.0.0.1 --port 8000
+```
+
+`--generation-config vllm` uses vLLM defaults instead of the model's generation
+configuration. The benchmark sets temperature to 0.6 for both servers. See the
+[vLLM server documentation](https://docs.vllm.ai/en/stable/cli/serve/).
+
+## One benchmark for both servers
+
+Use this same workload for every engine and commit:
+
+| Setting | Value |
+| --- | --- |
+| Model | Qwen3-1.7B, the snapshot above, BF16 |
+| Input / output tokens | 4,096 / 64 |
+| Prompt pool | 32 synthetic prompts |
+| Concurrent clients | 1, 2, 4 |
+| Requests per client count | 32 |
+| Temperature | 0.6 |
+| GuideLLM version / seed | 0.8.1 / 42 |
+
+Open a second terminal on the GPU host. The commands below target nano-vLLM:
 
 ```bash
 cd /workspace/nanovllm_from_scratch
 source /venv/main/bin/activate
 export MODEL_PATH=/workspace/.hf_home/hub/models--Qwen--Qwen3-1.7B/snapshots/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
+mkdir -p benchmarks/results
 
 python -m guidellm run \
-  --backend kind=openai_http,target=http://127.0.0.1:18080,request_format=/v1/completions \
+  --backend '{
+    "kind":"openai_http",
+    "target":"http://127.0.0.1:18080",
+    "request_format":"/v1/completions",
+    "extras":{"body":{"temperature":0.6}}
+  }' \
   --tokenizer "kind=huggingface_auto,model=$MODEL_PATH" \
-  --data kind=synthetic_text,prompt_tokens=32,output_tokens=64 \
-  --profile '{"kind":"concurrent","streams":[1,2,4,8,16]}' \
+  --data kind=synthetic_text,prompt_tokens=4096,output_tokens=64 \
+  --data-loader kind=pytorch,samples=32 \
+  --profile kind=concurrent \
+  --override profile.streams 1,2,4 \
   --constraint kind=max_requests,count=32 \
   --seed kind=static,value=42 \
-  --output kind=json,path=benchmarks/results/short.json \
-  --output kind=html,path=benchmarks/results/short.html
+  --output kind=json,path=benchmarks/results/nanovllm.json \
+  --output kind=html,path=benchmarks/results/nanovllm.html
 ```
 
-| Option | Effect |
-| --- | --- |
-| `backend` | Send streaming text requests to our completions endpoint |
-| `tokenizer` | Use the model's local tokenizer |
-| `data` | Generate prompts near 32 input tokens and request 64 output tokens |
-| `profile` | Test 1, 2, 4, 8, then 16 concurrent clients |
-| `constraint` | Send up to 32 requests at each client count |
-| `seed` | Fix GuideLLM's random seed |
-| `output` | Save GuideLLM's JSON and HTML reports |
+For vLLM, change only the target URL and output filenames:
 
-The adapter supports streaming text completions at temperature 0.6. GuideLLM
-requests fixed output lengths with `ignore_eos`. The adapter reports actual input
-and output token counts in the response usage field. Tokenization and text
-streaming are included in the measured service.
+| Engine | Target URL | JSON / HTML filenames |
+| --- | --- | --- |
+| nano-vLLM | `http://127.0.0.1:18080` | `nanovllm.json` / `nanovllm.html` |
+| vLLM | `http://127.0.0.1:8000` | `vllm.json` / `vllm.html` |
 
-## Run the long-prompt benchmark
+GuideLLM generates the prompts and reuses the 32-prompt pool. It sends
+`ignore_eos=True` for fixed output counts. Both servers report actual token usage.
+The context limit must allow the prompt and output together: at least 4,160 tokens.
+The generation loop stops after at most `max_tokens` output tokens. This stage
+passes `max_tokens` and `ignore_eos` directly; it has no `SamplingParams` class yet.
 
-Use terminal 2 after the short benchmark finishes:
-
-```bash
-python -m guidellm run \
-  --backend kind=openai_http,target=http://127.0.0.1:18080,request_format=/v1/completions \
-  --tokenizer "kind=huggingface_auto,model=$MODEL_PATH" \
-  --data kind=synthetic_text,prompt_tokens=2048,output_tokens=16 \
-  --profile '{"kind":"concurrent","streams":[1,2,4,8,16]}' \
-  --constraint kind=max_requests,count=32 \
-  --seed kind=static,value=42 \
-  --output kind=json,path=benchmarks/results/long.json \
-  --output kind=html,path=benchmarks/results/long.html
-```
-
-## Run the variable-length benchmark
-
-Use terminal 2 after the previous benchmark finishes:
-
-```bash
-python -m guidellm run \
-  --backend kind=openai_http,target=http://127.0.0.1:18080,request_format=/v1/completions \
-  --tokenizer "kind=huggingface_auto,model=$MODEL_PATH" \
-  --data kind=synthetic_text,prompt_tokens=1024,prompt_tokens_stdev=768,prompt_tokens_min=32,prompt_tokens_max=2048,output_tokens=32 \
-  --profile '{"kind":"concurrent","streams":[1,2,4,8,16]}' \
-  --constraint kind=max_requests,count=32 \
-  --seed kind=static,value=42 \
-  --output kind=json,path=benchmarks/results/mixed.json \
-  --output kind=html,path=benchmarks/results/mixed.html
-```
-
-GuideLLM varies the prompt lengths with its built-in distribution. Each request
-uses 32 output tokens.
-
-Run one benchmark at a time. For each engine commit, keep the same GuideLLM
-version, command, model snapshot, and GPU. Restart the server before each run to
-reset the model's random seed. Repeat a command to check variation between runs.
-GuideLLM 0.8.1 is pinned in `requirements.txt`.
+Restart the selected server before a comparison run. Keep the workload, model,
+GPU, and GuideLLM version fixed. Record the vLLM version with its results.
+The commands follow the [GuideLLM benchmark guide](https://vllm-project.github.io/guidellm/0.8.1/getting-started/benchmark/)
+and [backend guide](https://vllm-project.github.io/guidellm/0.8.1/guides/backends/).
 
 ## Read the results
 
-Open the HTML report in a browser. Read these metrics from GuideLLM:
+Open the HTML reports. Compare output tokens/s, request latency, time to first
+token (TTFT), and inter-token latency (ITL) at the same client count. TTFT includes
+waiting for the server. These small runs demonstrate behavior; they do not
+establish production capacity. GuideLLM defines the measurement window and metrics.
 
-- Output tokens/s: total output throughput.
-- Request latency: time from sending a request to receiving its complete output.
-- Time to first token (TTFT): time until output starts, including the server wait.
-- Inter-token latency (ITL): delay between streamed output updates.
+## Commit 0 results
 
-Compare throughput and latency as the client count increases. This baseline
-processes one request at a time. More clients should mainly increase the wait.
-Use GuideLLM's reported measurement window, request counts, and errors when
-reading a result. These small runs demonstrate behavior; they do not establish
-production capacity. See the
-[GuideLLM analysis guide](https://vllm-project.github.io/guidellm/0.8.1/getting-started/analyze/)
-for metric definitions and report details.
+Measured on one RTX 5090 with BF16 Qwen3-1.7B and GuideLLM 0.8.1.
+The nano-vLLM baseline used PyTorch 2.9.1/CUDA 12.8. vLLM 0.11.2 used
+PyTorch 2.9.0/CUDA 12.8. The servers ran sequentially. vLLM installation
+and downloads overlapped the nano-vLLM run.
+
+Both engines completed 96 requests with zero errors. All six points used the
+same 32 prompts, each with exactly 4,096 input and 64 output tokens. Each row
+below is one run; throughput is GuideLLM's aggregate output tokens/s and latency
+is its request p95.
+
+| Clients | Commit 0 tokens/s | vLLM tokens/s | Commit 0 p95 (s) | vLLM p95 (s) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 10.16 | 50.10 | 6.305 | 0.367 |
+| 2 | 10.17 | 362.80 | 12.595 | 0.357 |
+| 4 | 10.16 | 643.17 | 25.222 | 0.403 |
+
+vLLM's first request took 29.81 seconds, including 29.55 seconds to first token.
+That cold-request cost is included in its concurrency-1 throughput. Later points
+reuse the prompt pool and can benefit from vLLM's enabled prefix cache. These
+are the unmodified GuideLLM results, not a comparison with uniform warm-up.
+
+Saved reports: [nano-vLLM JSON](benchmarks/results/nanovllm.json),
+[nano-vLLM HTML](benchmarks/results/nanovllm.html),
+[vLLM JSON](benchmarks/results/vllm.json), and
+[vLLM HTML](benchmarks/results/vllm.html).
 
 ## Optional validation
 
-`benchmarks/check.py` checks model logits, full-history generation, EOS handling,
-and the streaming HTTP adapter. Its upstream comparison uses the pinned nano-vLLM
-model operators under the same uncached SDPA attention.
+The checker compares FP32 logits and next-token IDs with Hugging Face for 12
+full-history passes:
 
 ```bash
-git clone https://github.com/GeeeekExplorer/nano-vllm.git /tmp/nanovllm-reference
-git -C /tmp/nanovllm-reference checkout bb823b3e06983d71485a8e1f23715ebd87d98ef8
-python -m benchmarks.check --model-path "$MODEL_PATH" --upstream /tmp/nanovllm-reference --output benchmarks/results/correctness.json
+python -m benchmarks.check --model-path "$MODEL_PATH"
 ```
 
-The license retains upstream attribution. Earlier custom benchmark results are
-available in Git at tag `00-baseline`.
+The license retains upstream attribution. Tag `00-baseline` identifies commit 0.

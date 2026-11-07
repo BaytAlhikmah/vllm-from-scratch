@@ -2,3 +2,5 @@ torch==2.9.1
 transformers==4.57.6
 safetensors==0.8.0
 guidellm==0.8.1
+fastapi==0.162.0
+uvicorn==0.54.0

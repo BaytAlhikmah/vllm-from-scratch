@@ -1,6 +1,4 @@
 """Commit 0: one GPU, full-history execution, and upstream token sampling."""
-import hashlib
-from pathlib import Path
 import torch
 from transformers import Qwen3Config
 from nanovllm.models.qwen3 import Qwen3ForCausalLM
@@ -22,13 +20,6 @@ class ModelRunner:
         finally:
             torch.set_default_dtype(previous)
         self.sampler = Sampler()
-        self.metadata = dict(model_path=str(model_path), config=self.config.to_dict(),
-                             torch=torch.__version__, cuda=torch.version.cuda,
-                             gpu=torch.cuda.get_device_name(), dtype=str(dtype),
-                             sampling='nano-vLLM Sampler, temperature 0.6, seed 42', files={})
-        for file in [Path(model_path)/'config.json', *sorted(Path(model_path).glob('*.safetensors'))]:
-            with file.open('rb') as stream:
-                self.metadata['files'][file.name] = hashlib.file_digest(stream, 'sha256').hexdigest()
 
     @torch.inference_mode()
     def run_model(self, input_ids, positions):
