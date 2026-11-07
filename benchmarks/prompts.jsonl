@@ -1,8 +1,0 @@
-{"text":"A server accepts concurrent requests but processes one request at a time. Explain how queue time changes with load."}
-{"text":"Review a software change that allocates a new array for each operation. Identify measurements for allocation and copying."}
-{"text":"A worker processes tasks of different lengths. Explain how short tasks can wait behind long tasks."}
-{"text":"Explain how streaming output changes the user's experience compared with waiting for a complete response."}
-{"text":"A database scans all records to answer each query. Discuss when an index can reduce repeated work."}
-{"text":"Two threads update shared state. Describe a race condition and a test that could reveal it."}
-{"text":"A program repeats a calculation for unchanged input. Explain when retaining previous results can help."}
-{"text":"A service has stable throughput but rising response latency. Describe which measurements distinguish queueing from execution."}

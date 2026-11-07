@@ -6,11 +6,41 @@ from pathlib import Path
 import threading
 from types import SimpleNamespace
 import torch
-from transformers import AutoModelForCausalLM
+from transformers import AutoModelForCausalLM, AutoTokenizer
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 from nanovllm.engine.llm_engine import LLMEngine
 from nanovllm.engine.model_runner import ModelRunner
-from benchmarks.server import make_server
-from benchmarks.run import request, call
+from benchmarks.server import MODEL, make_server
+
+
+def call(url, data=None):
+    body = None if data is None else json.dumps(data).encode()
+    with urlopen(Request(url, data=body, headers={'Content-Type': 'application/json'}), timeout=30) as response:
+        return json.load(response)
+
+
+def completion(url, prompt, limit):
+    body = dict(model=MODEL, prompt=prompt, max_tokens=limit, stream=True, ignore_eos=True,
+                stream_options=dict(include_usage=True, continuous_usage_stats=True))
+    events = []
+    with urlopen(Request(url+'/v1/completions', data=json.dumps(body).encode(),
+                 headers={'Content-Type': 'application/json'}), timeout=120) as response:
+        assert response.headers.get_content_type() == 'text/event-stream'
+        for line in response:
+            if not line.startswith(b'data: '): continue
+            payload = line[6:].strip()
+            if payload == b'[DONE]': break
+            event = json.loads(payload)
+            assert 'error' not in event, event
+            events.append(event)
+        else: raise AssertionError('Missing stream terminator')
+    assert len({event['id'] for event in events}) == 1
+    assert events[-1]['choices'] == []
+    assert events[-1]['usage']['completion_tokens'] == limit
+    choices = [choice for event in events for choice in event['choices']]
+    assert choices[-1]['finish_reason'] == 'length'
+    return ''.join(choice['text'] for choice in choices)
 
 
 def upstream_model(path, config, model_path):
@@ -116,14 +146,25 @@ def main():
         try: yield from native_generate(*args)
         finally: active-=1
     engine.generate=checked
-    server=make_server(engine,0)
+    tokenizer=AutoTokenizer.from_pretrained(args.model_path,local_files_only=True)
+    server=make_server(engine,0,tokenizer)
     threading.Thread(target=server.serve_forever,daemon=True).start()
     url=f'http://127.0.0.1:{server.server_port}'
     try:
-        call(url+'/reset-metrics',{})
+        assert call(url+'/v1/models')['data'][0]['id']==MODEL
         with ThreadPoolExecutor(max_workers=3) as clients:
-            rows=list(clients.map(lambda _:request(url,dict(token_ids=[1,2,3],max_new_tokens=3,ignore_eos=True)),range(6)))
-        assert all(r['success'] and r['output_tokens']==3 for r in rows),rows
+            rows=list(clients.map(lambda _:completion(url,'Explain a request queue.',3),range(6)))
+        assert all(rows),rows
+        # Token byte fragments must form valid text when the stream is joined.
+        unicode_text='Hello 你好🙂'
+        unicode_ids=tokenizer.encode(unicode_text,add_special_tokens=False)
+        engine.generate=lambda *args: iter(unicode_ids)
+        assert completion(url,'Unicode check.',len(unicode_ids))==unicode_text
+        engine.generate=checked
+        try:
+            call(url+'/v1/completions',dict(model=MODEL,prompt='',max_tokens=3,stream=True))
+        except HTTPError as exc: assert exc.code==400
+        else: raise AssertionError('Invalid request was accepted')
     finally:
         server.shutdown();server.server_close()
     result=dict(model=runner.metadata,full_history=True,eos_stop=True,serial_http=True,

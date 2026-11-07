@@ -1,31 +1,23 @@
-"""Serial streaming HTTP wrapper for commit 0. Run from the repository root."""
+"""Serial OpenAI completions adapter for GuideLLM. Run from the repository root."""
 import argparse
-import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import socket
-import subprocess
-import sys
 import threading
 import time
-from pathlib import Path
+from uuid import uuid4
+
 import torch
+from transformers import AutoTokenizer
 from nanovllm.engine.llm_engine import LLMEngine
 
-
-def memory():
-    return dict(allocated_bytes=torch.cuda.memory_allocated(),
-                reserved_bytes=torch.cuda.memory_reserved(),
-                peak_allocated_bytes=torch.cuda.max_memory_allocated(),
-                peak_reserved_bytes=torch.cuda.max_memory_reserved())
+MODEL = 'Qwen/Qwen3-1.7B'
 
 
-def make_server(engine, port):
+def make_server(engine, port, tokenizer):
+    torch.manual_seed(42)
     lock = threading.Lock()
     runner = engine.model_runner
-    root = Path(__file__).resolve().parents[1]
-    commit = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip()
-    dirty = bool(subprocess.check_output(['git', '-C', str(root), 'status', '--porcelain'], text=True))
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args): pass
@@ -42,25 +34,22 @@ def make_server(engine, port):
             self.end_headers()
             self.wfile.write(body)
 
+        def event(self, data):
+            payload = data if isinstance(data, str) else json.dumps(data)
+            self.wfile.write(('data: ' + payload + '\n\n').encode())
+            self.wfile.flush()
+
         def do_GET(self):
-            if self.path != '/metadata':
-                self.reply(404, {'error': 'Unknown endpoint'})
+            if self.path == '/health':
+                self.reply(200, {'status': 'ready'})
                 return
-            self.reply(200, dict(stage='00-serial-uncached', commit=commit, dirty=dirty,
-                python=sys.version, model=runner.metadata, vocab_size=runner.config.vocab_size,
-                source_sha256={str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
-                    for folder in ['nanovllm','benchmarks'] for p in (root/folder).rglob('*.py')},
-                max_context=runner.config.max_position_embeddings, max_new_tokens=128,
-                memory=memory()))
+            if self.path == '/v1/models':
+                self.reply(200, dict(object='list', data=[dict(id=MODEL, object='model', owned_by='local')]))
+                return
+            self.reply(404, {'error': 'Unknown endpoint'})
 
         def do_POST(self):
-            if self.path == '/reset-metrics':
-                with lock:
-                    torch.manual_seed(42)
-                    torch.cuda.reset_peak_memory_stats()
-                self.reply(200, {'reset': True})
-                return
-            if self.path != '/generate':
+            if self.path != '/v1/completions':
                 self.reply(404, {'error': 'Unknown endpoint'})
                 return
             try:
@@ -68,37 +57,60 @@ def make_server(engine, port):
                 if not 0 < length <= 1_000_000:
                     raise ValueError('Invalid body length')
                 data = json.loads(self.rfile.read(length))
-                ids, limit, ignore = data['token_ids'], data['max_new_tokens'], data.get('ignore_eos', True)
-                if (not isinstance(ids, list) or not ids or type(limit) is not int
+                if not isinstance(data, dict):
+                    raise ValueError('Expected a JSON object')
+                prompt, limit = data['prompt'], data['max_tokens']
+                ignore = data.get('ignore_eos', False)
+                options = data.get('stream_options', {})
+                if (not isinstance(prompt, str) or not prompt or type(limit) is not int
                     or not 1 <= limit <= 128 or type(ignore) is not bool
-                    or any(type(t) is not int or not 0 <= t < runner.config.vocab_size for t in ids)
-                    or len(ids) + limit > runner.config.max_position_embeddings):
-                    raise ValueError('Invalid tokens or output limit')
+                    or data.get('model') != MODEL or data.get('stream') is not True
+                    or data.get('temperature', 0.6) != 0.6 or data.get('n', 1) != 1
+                    or data.get('stop') is not None or not isinstance(options, dict)):
+                    raise ValueError('Use streaming text completions, this model, temperature 0.6, and n=1')
+                ids = tokenizer.encode(prompt, add_special_tokens=False)
+                if not ids or len(ids) + limit > runner.config.max_position_embeddings:
+                    raise ValueError('Invalid prompt length')
             except (ValueError, KeyError, TypeError) as exc:
-                self.reply(400, {'error': str(exc)})
+                self.reply(400, {'error': {'message': str(exc), 'type': 'invalid_request_error'}})
                 return
             self.send_response(200)
-            self.send_header('Content-Type', 'application/x-ndjson')
+            self.send_header('Content-Type', 'text/event-stream')
+            self.send_header('Cache-Control', 'no-cache')
             self.end_headers()
-            accepted = time.perf_counter()
+            response_id, created = 'cmpl-' + uuid4().hex, int(time.time())
+            def chunk(choices, usage=None):
+                result = dict(id=response_id, object='text_completion', created=created,
+                              model=MODEL, choices=choices)
+                if usage is not None: result['usage'] = usage
+                return result
+            def usage(count):
+                return dict(prompt_tokens=len(ids), completion_tokens=count, total_tokens=len(ids)+count)
             try:
                 with lock:
-                    started = time.perf_counter()
-                    count = 0
+                    generated, emitted = [], ''
                     for token in engine.generate(ids, limit, ignore):
-                        self.wfile.write(json.dumps(dict(type='token', token_id=token)).encode() + b'\n')
-                        self.wfile.flush()
-                        count += 1
-                    done = dict(type='done', output_tokens=count,
-                                queue_seconds=started-accepted,
-                                service_seconds=time.perf_counter()-started)
-                    self.wfile.write(json.dumps(done).encode() + b'\n')
-                    self.wfile.flush()
+                        generated.append(token)
+                        decoded = tokenizer.decode(generated, skip_special_tokens=False,
+                                                   clean_up_tokenization_spaces=False)
+                        # Hold incomplete UTF-8 bytes until the text is valid.
+                        if decoded.endswith('\ufffd'): continue
+                        text = decoded[len(emitted):]
+                        emitted = decoded
+                        self.event(chunk([dict(index=0, text=text, finish_reason=None)]))
+                    decoded = tokenizer.decode(generated, skip_special_tokens=False,
+                                               clean_up_tokenization_spaces=False)
+                    if decoded != emitted:
+                        self.event(chunk([dict(index=0, text=decoded[len(emitted):], finish_reason=None)]))
+                    reason = 'length' if len(generated) == limit else 'stop'
+                    self.event(chunk([dict(index=0, text='', finish_reason=reason)]))
+                    if options.get('include_usage'):
+                        self.event(chunk([], usage(len(generated))))
+                    self.event('[DONE]')
             except (BrokenPipeError, ConnectionResetError):
                 pass
             except Exception as exc:
-                self.wfile.write(json.dumps(dict(type='error', message=str(exc))).encode() + b'\n')
-                self.wfile.flush()
+                self.event({'error': {'message': str(exc), 'type': 'server_error'}})
 
     class HTTPServer(ThreadingHTTPServer):
         request_queue_size = 128
@@ -108,11 +120,12 @@ def make_server(engine, port):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--model-path', required=True)
-    parser.add_argument('--port', type=int, default=8080)
+    parser.add_argument('--port', type=int, default=18080)
     args = parser.parse_args()
     engine = LLMEngine(args.model_path)
-    server = make_server(engine, args.port)
-    print(f'Commit 0 listening on 127.0.0.1:{args.port}', flush=True)
+    tokenizer = AutoTokenizer.from_pretrained(args.model_path, local_files_only=True)
+    server = make_server(engine, args.port, tokenizer)
+    print(f'Commit 0 listening on 127.0.0.1:{server.server_port}', flush=True)
     try: server.serve_forever()
     except KeyboardInterrupt: pass
     finally: server.server_close()
