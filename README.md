@@ -16,14 +16,69 @@ KV cache. The server holds one lock for a complete request; other requests wait.
 `benchmarks/check.py` compares model logits with Hugging Face.
 GuideLLM supplies all benchmark logic.
 
+## Plain PyTorch Qwen3
+
+[`benchmarks/models/qwen3.py`](benchmarks/models/qwen3.py) contains a separate,
+readable Qwen3 implementation. It uses `nn.Linear`, `nn.Embedding`, `nn.RMSNorm`,
+`nn.SiLU`, and PyTorch's `scaled_dot_product_attention` with causal masking.
+Q/K/V projections stay separate, and residual additions are explicit.
+Checkpoint parameter names match the model, so loading needs no name mapping.
+
+The model accepts token IDs with shape `[batch, tokens]` and returns logits with
+shape `[batch, tokens, vocabulary]`. Supply complete token sequences without
+padding. Each call calculates the full history. It supports dense Qwen3 with
+full attention, SiLU, and unscaled RoPE, including the Qwen3-1.7B snapshot below.
+The benchmark server continues to use the nano-vLLM engine.
+
+To run a forward pass with a local checkpoint:
+
+```python
+import os
+import torch
+from transformers import AutoTokenizer
+from benchmarks.models.qwen3 import Qwen3ForCausalLM
+
+model_path = os.environ["MODEL_PATH"]
+model = Qwen3ForCausalLM.from_pretrained(model_path)  # CPU, FP32.
+tokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True)
+input_ids = tokenizer("Hello", return_tensors="pt").input_ids
+with torch.inference_mode():
+    logits = model(input_ids)
+    next_token = logits[:, -1].argmax(dim=-1)
+print(tokenizer.decode(next_token.tolist()))
+```
+
+For a GPU, pass `device="cuda", dtype=torch.bfloat16` to `from_pretrained`
+and move `input_ids` to `"cuda"`.
+
+To check this implementation against Hugging Face, run from the repository root:
+
+```bash
+python -m benchmarks.check_qwen3 --model-path "$MODEL_PATH"
+```
+
+Both models load the same local checkpoint in FP32. The check compares all
+logits with `atol=1e-4, rtol=1e-4` and requires the same next-token IDs. It tests
+two sequences at input lengths 1, 7, and 32, with four generation steps per length.
+It prints `PASS` after all comparisons pass. Add `--device cuda` to use a GPU;
+the default is CPU. The existing `benchmarks.check` checks the nano-vLLM engine.
+
 ## Start nano-vLLM
 
-On the current GPU, run:
+Create a separate virtual environment once (do not overwrite the host's `/venv/main`
+if it contains another vLLM/PyTorch stack):
 
 ```bash
 cd /workspace/nanovllm_from_scratch
-source /venv/main/bin/activate
-python -m pip install -r requirements.txt
+uv venv --python 3.12 /workspace/.venv-nanovllm
+uv pip install --no-cache --python /workspace/.venv-nanovllm/bin/python --torch-backend=cu128 -r requirements.txt
+```
+
+Then start the server on the GPU:
+
+```bash
+cd /workspace/nanovllm_from_scratch
+source /workspace/.venv-nanovllm/bin/activate
 export MODEL_PATH=/workspace/.hf_home/hub/models--Qwen--Qwen3-1.7B/snapshots/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
 python -m benchmarks.server --model-path "$MODEL_PATH" --port 18080
 ```
@@ -73,7 +128,7 @@ Open a second terminal on the GPU host. The commands below target nano-vLLM:
 
 ```bash
 cd /workspace/nanovllm_from_scratch
-source /venv/main/bin/activate
+source /workspace/.venv-nanovllm/bin/activate
 export MODEL_PATH=/workspace/.hf_home/hub/models--Qwen--Qwen3-1.7B/snapshots/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
 mkdir -p benchmarks/results
 
