@@ -6,14 +6,18 @@ The final engine must match upstream commit
 
 See [PLAN.md](PLAN.md) for the implementation order and the scope of each commit.
 
-## Commit 0
+## Commit 1
 
-`LLMEngine` and `ModelRunner` use nano-vLLM's Qwen3 classes, layers, and loader.
-Each output token requires a forward pass through the full history. There is no
-KV cache. The server holds one lock for a complete request; other requests wait.
+`LLMEngine` and `ModelRunner` split each request into one prompt prefill and
+one-token decode steps. `Attention` stores contiguous `k_cache` and `v_cache`
+tensors for the active request and clears them between requests. `SamplingParams`,
+`Config`, `Context`, and `Sequence` track request settings, token history, and
+cached positions. The server still holds one lock for a complete request; other
+requests wait.
 
 `benchmarks/server.py` supplies the FastAPI completions endpoint.
-`benchmarks/check.py` compares model logits with Hugging Face.
+`benchmarks/check.py` verifies cached logits, positions, decode attention
+visibility, `SamplingParams`, and cache reset against Hugging Face.
 GuideLLM supplies all benchmark logic.
 
 ## Plain PyTorch Qwen3
@@ -160,8 +164,9 @@ For vLLM, change only the target URL and output filenames:
 GuideLLM generates the prompts and reuses the 32-prompt pool. It sends
 `ignore_eos=True` for fixed output counts. Both servers report actual token usage.
 The context limit must allow the prompt and output together: at least 4,160 tokens.
-The generation loop stops after at most `max_tokens` output tokens. This stage
-passes `max_tokens` and `ignore_eos` directly; it has no `SamplingParams` class yet.
+The generation loop stops after at most `max_tokens` output tokens or on EOS
+unless `ignore_eos=True`. Requests pass `temperature`, `max_tokens`, and
+`ignore_eos` through `SamplingParams`.
 
 Restart the selected server before a comparison run. Keep the workload, model,
 GPU, and GuideLLM version fixed. Record the vLLM version with its results.
@@ -174,6 +179,33 @@ Open the HTML reports. Compare output tokens/s, request latency, time to first
 token (TTFT), and inter-token latency (ITL) at the same client count. TTFT includes
 waiting for the server. These small runs demonstrate behavior; they do not
 establish production capacity. GuideLLM defines the measurement window and metrics.
+
+## Commit 1 results
+
+Measured on one RTX 5090 with BF16 Qwen3-1.7B, PyTorch 2.9.1/CUDA 12.8, and
+GuideLLM 0.8.1 (96 requests completed, zero errors, all prompts 4,096 input and
+64 output tokens).
+
+| Clients | Commit 0 tok/s | Commit 1 tok/s | vLLM tok/s | Commit 0 p95 (s) | Commit 1 p95 (s) | vLLM p95 (s) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 10.16 | 89.05 | 50.10 | 6.305 | 0.722 | 0.367 |
+| 2 | 10.17 | 90.51 | 362.80 | 12.595 | 1.425 | 0.357 |
+| 4 | 10.16 | 90.22 | 643.17 | 25.222 | 2.854 | 0.403 |
+
+Caching prompt K/V removes 63 redundant 4K full-history passes per request,
+cutting single-client p95 latency by **8.7×** (`6.305 s` → `0.722 s`, with
+104.4 ms p95 TTFT and 9.79 ms p95 ITL) and raising throughput by **~8.8×**
+(`10.16` → `89.05–90.51` tok/s). Throughput stays flat across 1, 2, and 4
+clients (and p95 TTFT grows `104 ms` → `813 ms` → `2,240 ms`) because the
+engine still serves one request at a time under a single lock. (vLLM's
+`50.10` tok/s at concurrency 1 includes its 29.81 s cold first request; its
+steady-state 1-client latency of `0.367 s` is roughly 2× faster than Commit 1.)
+
+Saved reports (Commit 1 nano-vLLM and Commit 0 vLLM reference):
+[nano-vLLM JSON](benchmarks/results/nanovllm.json),
+[nano-vLLM HTML](benchmarks/results/nanovllm.html),
+[vLLM JSON](benchmarks/results/vllm.json), and
+[vLLM HTML](benchmarks/results/vllm.html).
 
 ## Commit 0 results
 
@@ -198,18 +230,18 @@ That cold-request cost is included in its concurrency-1 throughput. Later points
 reuse the prompt pool and can benefit from vLLM's enabled prefix cache. These
 are the unmodified GuideLLM results, not a comparison with uniform warm-up.
 
-Saved reports: [nano-vLLM JSON](benchmarks/results/nanovllm.json),
-[nano-vLLM HTML](benchmarks/results/nanovllm.html),
-[vLLM JSON](benchmarks/results/vllm.json), and
-[vLLM HTML](benchmarks/results/vllm.html).
+Commit 0 reports are preserved at tag `00-baseline`.
 
 ## Optional validation
 
-The checker compares FP32 logits and next-token IDs with Hugging Face for 12
-full-history passes:
+The checker compares FP32 cached prefill/decode logits and next-token IDs with
+Hugging Face across 12 passes, and verifies decode attention visibility,
+`SamplingParams` (`temperature`, `max_tokens`, `ignore_eos`), and KV cache reset
+between requests:
 
 ```bash
 python -m benchmarks.check --model-path "$MODEL_PATH"
 ```
 
-The license retains upstream attribution. Tag `00-baseline` identifies commit 0.
+The license retains upstream attribution. Tag `00-baseline` identifies commit 0;
+tag `01-kv-cache` identifies commit 1.

@@ -16,6 +16,7 @@ from transformers import AutoTokenizer
 import uvicorn
 
 from nanovllm.engine.llm_engine import LLMEngine
+from nanovllm.sampling_params import SamplingParams
 
 MODEL = 'Qwen/Qwen3-1.7B'
 
@@ -28,7 +29,7 @@ class CompletionRequest(BaseModel):
     stream: Literal[True] = True
     ignore_eos: bool = False
     stream_options: dict[str, bool] = Field(default_factory=dict)
-    temperature: float = Field(default=0.6, ge=0.6, le=0.6)
+    temperature: float = Field(default=0.6, gt=1e-10)
     n: Literal[1] = 1
     stop: None = None
 
@@ -51,10 +52,16 @@ def create_app(engine, tokenizer):
 
     @app.post('/v1/completions')
     def complete(request: CompletionRequest):
-        # Convert the prompt to tokens. Check the context limit.
+        # Convert the prompt to tokens and check the configured context limit.
         ids = tokenizer.encode(request.prompt, add_special_tokens=False)
-        if len(ids) + request.max_tokens > engine.model_runner.config.max_position_embeddings:
+        if len(ids) + request.max_tokens > engine.config.max_model_len:
             raise HTTPException(400, 'Prompt and output exceed the context limit')
+        # Package the per-request sampling controls for the engine.
+        sampling_params = SamplingParams(
+            temperature=request.temperature,
+            max_tokens=request.max_tokens,
+            ignore_eos=request.ignore_eos,
+        )
         # Use one response ID for all events in this stream.
         response_id, created = 'cmpl-' + uuid4().hex, int(time.time())
 
@@ -65,11 +72,11 @@ def create_app(engine, tokenizer):
                 created=created, model=MODEL, choices=choices, usage=usage)) + '\n\n'
 
         async def stream():
-            # Keep the model lock for the complete request.
+            # Keep the model lock for the complete request because the KV cache holds one request.
             async with lock:
                 generated, emitted = [], ''
-                # Close the token generator if the client disconnects.
-                with closing(engine.generate(ids, request.max_tokens, request.ignore_eos)) as tokens:
+                # Close the token generator if the client disconnects so the KV cache is reset.
+                with closing(engine.generate(ids, sampling_params)) as tokens:
                     # Run each model step outside the HTTP event loop.
                     while (token := await run_in_threadpool(next, tokens, None)) is not None:
                         generated.append(token)
@@ -105,8 +112,8 @@ def main():
     parser.add_argument('--model-path', required=True)
     parser.add_argument('--port', type=int, default=18080)
     args = parser.parse_args()
-    # Load the model and tokenizer. Start the local HTTP server.
-    engine = LLMEngine(args.model_path)
+    # Allow 4,096 prompt tokens plus output tokens while keeping Config's upstream default at 4,096.
+    engine = LLMEngine(args.model_path, max_model_len=8192)
     tokenizer = AutoTokenizer.from_pretrained(args.model_path, local_files_only=True)
     uvicorn.run(create_app(engine, tokenizer), host='127.0.0.1', port=args.port)
 

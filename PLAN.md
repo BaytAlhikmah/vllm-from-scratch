@@ -58,7 +58,7 @@ intact when restoring exact source compatibility.
 | Commit | Change | Limitation it addresses | State |
 | --- | --- | --- | --- |
 | 00 | Serial full-history generation | Establish the basic server and its cost | Complete |
-| 01 | KV caching for one request | Repeated forward passes recalculate earlier tokens | Planned |
+| 01 | KV caching for one request | Repeated forward passes recalculate earlier tokens | Complete |
 | 02 | Upstream FlashAttention backend | Establish the attention interface used by nano-vLLM | Planned |
 | 03 | Paged KV storage | Cache growth and allocation need explicit ownership | Planned |
 | 04 | Continuous batching and scheduling | A complete request holds the model while others wait | Planned |
