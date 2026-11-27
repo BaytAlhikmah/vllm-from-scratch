@@ -259,6 +259,21 @@ are the unmodified GuideLLM results, not a comparison with uniform warm-up.
 
 Commit 0 reports are preserved at tag `00-baseline`.
 
+## Profiling
+
+Capture a standard PyTorch Profiler trace (CPU + CUDA kernels + H2D/D2H/D2D
+memory copies) and a CUDA memory allocation snapshot on the GPU host:
+
+```bash
+cd /workspace/nanovllm_from_scratch
+source .node_env
+python -m benchmarks.profile --model-path "$MODEL_PATH" --name commit02
+```
+
+Pull the trace files back to your Mac with `./scripts/bootstrap.sh <user@host> <port> --pull-results`, then open them in your browser:
+- `benchmarks/results/profiles/commit02_trace.json.gz` → [ui.perfetto.dev](https://ui.perfetto.dev)
+- `benchmarks/results/profiles/commit02_memory.pickle` → [pytorch.org/memory_viz](https://pytorch.org/memory_viz)
+
 ## Optional validation
 
 The checker compares BF16 FlashAttention prefill/decode logits (`atol=0.5, rtol=0.05`;
