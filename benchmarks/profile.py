@@ -8,15 +8,26 @@ import torch
 from torch.profiler import ProfilerActivity, profile, record_function
 
 from nanovllm.engine.llm_engine import LLMEngine
-from nanovllm.sampling_params import SamplingParams
+
+try:
+    from nanovllm.sampling_params import SamplingParams
+except ImportError:
+    SamplingParams = None
+
+
+def start_generation(engine, prompt_ids, max_tokens):
+    # Support both Commit 0 (direct args) and Commit 1+ (SamplingParams).
+    if SamplingParams is None:
+        return engine.generate(prompt_ids, max_tokens=max_tokens, ignore_eos=True)
+    params = SamplingParams(temperature=0.6, max_tokens=max_tokens, ignore_eos=True)
+    return engine.generate(prompt_ids, params)
 
 
 def run_once(engine, prompt_ids, decode_steps, record_markers=False):
-    # Generate 1 prefill token plus decode_steps decode tokens and return per-phase times in ms.
-    params = SamplingParams(temperature=0.6, max_tokens=1 + decode_steps, ignore_eos=True)
+    # Generate 1 first token plus decode_steps tokens and return per-phase times in ms.
     decode_ms = []
-    with closing(engine.generate(prompt_ids, params)) as gen:
-        # Time prompt prefill (first yielded token).
+    with closing(start_generation(engine, prompt_ids, 1 + decode_steps)) as gen:
+        # Time the first token (prefill in Commit 1+, or first full-history pass in Commit 0).
         torch.cuda.synchronize()
         t0 = time.perf_counter()
         if record_markers:
@@ -27,7 +38,7 @@ def run_once(engine, prompt_ids, decode_steps, record_markers=False):
         torch.cuda.synchronize()
         prefill_ms = (time.perf_counter() - t0) * 1000.0
 
-        # Time each subsequent one-token decode step.
+        # Time each subsequent generated token.
         for _ in range(decode_steps):
             torch.cuda.synchronize()
             t0 = time.perf_counter()
@@ -52,9 +63,9 @@ def main():
     parser.add_argument("--out-dir", default="benchmarks/results/profiles")
     args = parser.parse_args()
 
-    # Load the engine with the benchmark context limit and build a repeatable prompt.
+    # Load the engine (Commit 0 takes model_path only; Commit 1+ takes max_model_len).
     torch.manual_seed(42)
-    engine = LLMEngine(args.model_path, max_model_len=8192)
+    engine = LLMEngine(args.model_path) if SamplingParams is None else LLMEngine(args.model_path, max_model_len=8192)
     prompt_tensor = torch.randint(100, 10000, (args.prompt_tokens,))  # [prompt_tokens]
     prompt_ids = prompt_tensor.tolist()
 
