@@ -740,7 +740,7 @@ th {
           <button type="button" class="help-q" data-help="profile" aria-label="About Profile">?</button>
           <span id="meta-profile">concurrent</span>
         </span>
-        <span><strong>Time:</strong> <span id="meta-time">2026-11-07T05:17:17.691533+00:00</span></span>
+        <span><strong>Time:</strong> <span id="meta-time">2026-11-27T22:14:54.644665+00:00</span></span>
         <span><strong>GuideLLM:</strong> <span id="meta-version">0.8.1</span></span>
       </div>
     </header>
@@ -760,17 +760,17 @@ th {
       <div class="kpi">
         <button type="button" class="help-q" data-help="rps" aria-label="About Requests / sec">?</button>
         <div class="label">Requests / sec</div>
-        <div class="value" id="kpi-rps">10.0</div>
+        <div class="value" id="kpi-rps">12.9</div>
       </div>
       <div class="kpi">
         <button type="button" class="help-q" data-help="out_tps" aria-label="About Output tokens / sec">?</button>
         <div class="label">Output tokens / sec</div>
-        <div class="value" id="kpi-out-tps">643</div>
+        <div class="value" id="kpi-out-tps">737</div>
       </div>
       <div class="kpi">
         <button type="button" class="help-q" data-help="total_tps" aria-label="About Total tokens / sec">?</button>
         <div class="label">Total tokens / sec</div>
-        <div class="value" id="kpi-total-tps">41806</div>
+        <div class="value" id="kpi-total-tps">47815</div>
       </div>
       <div class="kpi kpi-latency">
         <button type="button" class="help-q" data-help="request_latency" aria-label="About Request latency">?</button>
@@ -778,12 +778,12 @@ th {
         <div class="kpi-pair">
           <div class="kpi-stat">
             <span class="kpi-stat-label">P95</span>
-            <span class="kpi-stat-value" id="kpi-lat-p95">403</span>
+            <span class="kpi-stat-value" id="kpi-lat-p95">349</span>
             <span class="kpi-stat-unit">ms</span>
           </div>
           <div class="kpi-stat">
             <span class="kpi-stat-label">P99</span>
-            <span class="kpi-stat-value" id="kpi-lat-p99">404</span>
+            <span class="kpi-stat-value" id="kpi-lat-p99">349</span>
             <span class="kpi-stat-unit">ms</span>
           </div>
         </div>
@@ -794,12 +794,12 @@ th {
         <div class="kpi-pair">
           <div class="kpi-stat">
             <span class="kpi-stat-label">P95</span>
-            <span class="kpi-stat-value" id="kpi-ttft-p95">53.0</span>
+            <span class="kpi-stat-value" id="kpi-ttft-p95">25.3</span>
             <span class="kpi-stat-unit">ms</span>
           </div>
           <div class="kpi-stat">
             <span class="kpi-stat-label">P99</span>
-            <span class="kpi-stat-value" id="kpi-ttft-p99">54.2</span>
+            <span class="kpi-stat-value" id="kpi-ttft-p99">25.4</span>
             <span class="kpi-stat-unit">ms</span>
           </div>
         </div>
@@ -810,12 +810,12 @@ th {
         <div class="kpi-pair">
           <div class="kpi-stat">
             <span class="kpi-stat-label">P95</span>
-            <span class="kpi-stat-value" id="kpi-itl-p95">5.72</span>
+            <span class="kpi-stat-value" id="kpi-itl-p95">5.16</span>
             <span class="kpi-stat-unit">ms</span>
           </div>
           <div class="kpi-stat">
             <span class="kpi-stat-label">P99</span>
-            <span class="kpi-stat-value" id="kpi-itl-p99">5.72</span>
+            <span class="kpi-stat-value" id="kpi-itl-p99">5.18</span>
             <span class="kpi-stat-unit">ms</span>
           </div>
         </div>
@@ -829,7 +829,7 @@ th {
 
     <section id="static-summary" class="static-summary" aria-label="Static report summary">
       <h2>Run comparison</h2>
-      <table><thead><tr><th>Strategy</th><th>Req/s</th><th>Total tok/s</th><th>Error rate</th></tr></thead><tbody><tr><td>concurrent@1</td><td>0.78</td><td>3257</td><td>0.00%</td></tr><tr><td>concurrent@2</td><td>5.67</td><td>23582</td><td>0.00%</td></tr><tr><td>concurrent@4</td><td>10.0</td><td>41806</td><td>0.00%</td></tr></tbody></table>
+      <table><thead><tr><th>Strategy</th><th>Req/s</th><th>Total tok/s</th><th>Error rate</th></tr></thead><tbody><tr><td>concurrent@1</td><td>3.11</td><td>12953</td><td>0.00%</td></tr><tr><td>concurrent@2</td><td>6.74</td><td>26999</td><td>0.00%</td></tr><tr><td>concurrent@4</td><td>12.9</td><td>47815</td><td>0.00%</td></tr></tbody></table>
       <p class="static-summary-note">
         Charts, tabs, and the interactive details below require JavaScript.
       </p>
@@ -979,7 +979,7 @@ th {
   </div>
 
   <script>
-    window.GUIDELLM_REPORT = {"header": {"model": "/workspace/.hf_home/hub/models--Qwen--Qwen3-1.7B/snapshots/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e", "target": "http://127.0.0.1:8000", "profile": "concurrent", "timestamp": "2026-11-07T05:17:17.691533+00:00", "guidellm_version": "0.8.1", "peak_index": 2, "multi_run": true, "has_multi_turn": false, "run_count": 3}, "runs": [{"index": 0, "strategy": "concurrent", "label": "concurrent@1", "request_rate": 0.7828509644674835, "concurrency": 0.9973008157676109, "configured_concurrency": 1, "configured_request_rate": null, "total_tps": 3256.6600121847314, "input_tps": 3206.5575504588123, "output_tps": 50.10246172591895, "request_latency_p95_ms": 366.5120601654053, "request_latency_p99_ms": 29808.016300201416, "ttft_p95_ms": 118.3009147644043, "ttft_p99_ms": 29554.903984069824, "ttfot_p95_ms": 118.3009147644043, "ttfot_p99_ms": 29554.903984069824, "itl_p95_ms": 3.972435754442972, "itl_p99_ms": 4.010234560285296, "tpot_p95_ms": 5.719020962715149, "tpot_p99_ms": 465.74294939637184, "prompt_tokens_median": 4096.0, "prompt_tokens_p95": 4096.0, "output_tokens_median": 64.0, "output_tokens_p95": 64.0, "rtt_avg_p95_ms": 0.0, "rtt_avg_p99_ms": 0.0, "rtt_last_p95_ms": 0.0, "rtt_last_p99_ms": 0.0, "successful": 32.0, "incomplete": 0.0, "errored": 0.0, "total": 32.0, "error_rate": 0.0}, {"index": 1, "strategy": "concurrent", "label": "concurrent@2", "request_rate": 5.668739397066862, "concurrency": 1.9777468858678284, "configured_concurrency": 2, "configured_request_rate": null, "total_tps": 23581.955891798152, "input_tps": 23219.156570385865, "output_tps": 362.79932141227914, "request_latency_p95_ms": 357.3629856109619, "request_latency_p99_ms": 357.91587829589844, "ttft_p95_ms": 45.70293426513672, "ttft_p99_ms": 48.41756820678711, "ttfot_p95_ms": 45.70293426513672, "ttfot_p99_ms": 48.41756820678711, "itl_p95_ms": 4.99981547158862, "itl_p99_ms": 5.003168469383603, "tpot_p95_ms": 5.5757686495780945, "tpot_p99_ms": 5.584366619586945, "prompt_tokens_median": 4096.0, "prompt_tokens_p95": 4096.0, "output_tokens_median": 64.0, "output_tokens_p95": 64.0, "rtt_avg_p95_ms": 0.0, "rtt_avg_p99_ms": 0.0, "rtt_last_p95_ms": 0.0, "rtt_last_p99_ms": 0.0, "successful": 32.0, "incomplete": 0.0, "errored": 0.0, "total": 32.0, "error_rate": 0.0}, {"index": 2, "strategy": "concurrent", "label": "concurrent@4", "request_rate": 10.04948440300657, "concurrency": 3.9482116339538753, "configured_concurrency": 4, "configured_request_rate": null, "total_tps": 41805.85511650734, "input_tps": 41162.68811471491, "output_tps": 643.1670017924207, "request_latency_p95_ms": 402.5259017944336, "request_latency_p99_ms": 404.16479110717773, "ttft_p95_ms": 52.958011627197266, "ttft_p99_ms": 54.17966842651367, "ttfot_p95_ms": 52.958011627197266, "ttfot_p99_ms": 54.17966842651367, "itl_p95_ms": 5.720641877916124, "itl_p99_ms": 5.723692121959868, "tpot_p95_ms": 6.2818266451358795, "tpot_p99_ms": 6.3072554767131805, "prompt_tokens_median": 4096.0, "prompt_tokens_p95": 4096.0, "output_tokens_median": 64.0, "output_tokens_p95": 64.0, "rtt_avg_p95_ms": 0.0, "rtt_avg_p99_ms": 0.0, "rtt_last_p95_ms": 0.0, "rtt_last_p99_ms": 0.0, "successful": 32.0, "incomplete": 0.0, "errored": 0.0, "total": 32.0, "error_rate": 0.0}], "by_turn": null, "turn_note": null, "turn_agents": null, "turn_samples": null, "turn_peak_note": null, "details": {"show_ttfot": false, "show_rtt": false, "modality_sections": {"text": {"label": "Text", "metrics": [{"key": "tokens", "label": "Tokens", "rows": [{"strategy": "concurrent@1", "input_mean": 4096.0, "input_p95": 4096.0, "output_mean": 64.0, "output_p95": 64.0}, {"strategy": "concurrent@2", "input_mean": 4096.0, "input_p95": 4096.0, "output_mean": 64.0, "output_p95": 64.0}, {"strategy": "concurrent@4", "input_mean": 4096.0, "input_p95": 4096.0, "output_mean": 64.0, "output_p95": 64.0}]}, {"key": "words", "label": "Words", "rows": [{"strategy": "concurrent@1", "input_mean": 3426.34375, "input_p95": 3440.0, "output_mean": 43.84375, "output_p95": 54.0}, {"strategy": "concurrent@2", "input_mean": 3426.34375, "input_p95": 3440.0, "output_mean": 43.84375, "output_p95": 54.0}, {"strategy": "concurrent@4", "input_mean": 3426.34375, "input_p95": 3440.0, "output_mean": 44.65625, "output_p95": 53.0}]}, {"key": "characters", "label": "Characters", "rows": [{"strategy": "concurrent@1", "input_mean": 22998.3125, "input_p95": 23241.0, "output_mean": 269.53125, "output_p95": 312.0}, {"strategy": "concurrent@2", "input_mean": 22998.3125, "input_p95": 23241.0, "output_mean": 270.125, "output_p95": 313.0}, {"strategy": "concurrent@4", "input_mean": 22998.3125, "input_p95": 23241.0, "output_mean": 277.28125, "output_p95": 333.0}]}]}}, "extra_latency_rows": [{"strategy": "concurrent@1", "tpot_p95_ms": 5.719020962715149, "tpot_p99_ms": 465.74294939637184, "ttfot_p95_ms": 118.3009147644043, "ttfot_p99_ms": 29554.903984069824}, {"strategy": "concurrent@2", "tpot_p95_ms": 5.5757686495780945, "tpot_p99_ms": 5.584366619586945, "ttfot_p95_ms": 45.70293426513672, "ttfot_p99_ms": 48.41756820678711}, {"strategy": "concurrent@4", "tpot_p95_ms": 6.2818266451358795, "tpot_p99_ms": 6.3072554767131805, "ttfot_p95_ms": 52.958011627197266, "ttfot_p99_ms": 54.17966842651367}], "request_size_rows": [{"strategy": "concurrent@1", "prompt_tokens_median": 4096.0, "prompt_tokens_p95": 4096.0, "output_tokens_median": 64.0, "output_tokens_p95": 64.0}, {"strategy": "concurrent@2", "prompt_tokens_median": 4096.0, "prompt_tokens_p95": 4096.0, "output_tokens_median": 64.0, "output_tokens_p95": 64.0}, {"strategy": "concurrent@4", "prompt_tokens_median": 4096.0, "prompt_tokens_p95": 4096.0, "output_tokens_median": 64.0, "output_tokens_p95": 64.0}], "rtt_rows": [], "benchmark_count": 3}};
+    window.GUIDELLM_REPORT = {"header": {"model": "/workspace/.hf_home/hub/models--Qwen--Qwen3-1.7B/snapshots/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e", "target": "http://127.0.0.1:8000", "profile": "concurrent", "timestamp": "2026-11-27T22:14:54.644665+00:00", "guidellm_version": "0.8.1", "peak_index": 2, "multi_run": true, "has_multi_turn": false, "run_count": 3}, "runs": [{"index": 0, "strategy": "concurrent", "label": "concurrent@1", "request_rate": 3.1137567243931126, "concurrency": 0.9963764556475251, "configured_concurrency": 1, "configured_request_rate": null, "total_tps": 12953.22797347535, "input_tps": 12753.94754311419, "output_tps": 199.28043036115923, "request_latency_p95_ms": 321.46668434143066, "request_latency_p99_ms": 322.13807106018066, "ttft_p95_ms": 86.80152893066406, "ttft_p99_ms": 87.799072265625, "ttfot_p95_ms": 86.80152893066406, "ttfot_p99_ms": 87.799072265625, "itl_p95_ms": 3.7316102830190507, "itl_p99_ms": 3.7427137768457808, "tpot_p95_ms": 5.0207264721393585, "tpot_p99_ms": 5.029845982789993, "prompt_tokens_median": 4096.0, "prompt_tokens_p95": 4096.0, "output_tokens_median": 64.0, "output_tokens_p95": 64.0, "rtt_avg_p95_ms": 0.0, "rtt_avg_p99_ms": 0.0, "rtt_last_p95_ms": 0.0, "rtt_last_p99_ms": 0.0, "successful": 27.0, "incomplete": 0.0, "errored": 0.0, "total": 27.0, "error_rate": 0.0}, {"index": 1, "strategy": "concurrent", "label": "concurrent@2", "request_rate": 6.739662261686192, "concurrency": 1.9908688652885358, "configured_concurrency": 2, "configured_request_rate": null, "total_tps": 26998.837403194084, "input_tps": 26583.224897056763, "output_tps": 415.6125061373151, "request_latency_p95_ms": 308.4847927093506, "request_latency_p99_ms": 310.2414608001709, "ttft_p95_ms": 20.722389221191406, "ttft_p99_ms": 24.315357208251953, "ttfot_p95_ms": 20.722389221191406, "ttfot_p99_ms": 24.315357208251953, "itl_p95_ms": 4.6057209135994075, "itl_p99_ms": 4.606470229133727, "tpot_p95_ms": 4.817407578229904, "tpot_p99_ms": 4.8440247774124146, "prompt_tokens_median": 4096.0, "prompt_tokens_p95": 4096.0, "output_tokens_median": 64.0, "output_tokens_p95": 64.0, "rtt_avg_p95_ms": 0.0, "rtt_avg_p99_ms": 0.0, "rtt_last_p95_ms": 0.0, "rtt_last_p99_ms": 0.0, "successful": 27.0, "incomplete": 0.0, "errored": 0.0, "total": 27.0, "error_rate": 0.0}, {"index": 2, "strategy": "concurrent", "label": "concurrent@4", "request_rate": 12.93036971134452, "concurrency": 3.975017803403159, "configured_concurrency": 4, "configured_request_rate": null, "total_tps": 47815.07048480635, "input_tps": 47078.03941125969, "output_tps": 737.0310735466378, "request_latency_p95_ms": 349.23624992370605, "request_latency_p99_ms": 349.29609298706055, "ttft_p95_ms": 25.346994400024414, "ttft_p99_ms": 25.403261184692383, "ttfot_p95_ms": 25.346994400024414, "ttfot_p99_ms": 25.403261184692383, "itl_p95_ms": 5.1624964153955855, "itl_p99_ms": 5.17967769077846, "tpot_p95_ms": 5.453240126371384, "tpot_p99_ms": 5.455028265714645, "prompt_tokens_median": 4096.0, "prompt_tokens_p95": 4096.0, "output_tokens_median": 64.0, "output_tokens_p95": 64.0, "rtt_avg_p95_ms": 0.0, "rtt_avg_p99_ms": 0.0, "rtt_last_p95_ms": 0.0, "rtt_last_p99_ms": 0.0, "successful": 27.0, "incomplete": 0.0, "errored": 0.0, "total": 27.0, "error_rate": 0.0}], "by_turn": null, "turn_note": null, "turn_agents": null, "turn_samples": null, "turn_peak_note": null, "details": {"show_ttfot": false, "show_rtt": false, "modality_sections": {"text": {"label": "Text", "metrics": [{"key": "tokens", "label": "Tokens", "rows": [{"strategy": "concurrent@1", "input_mean": 4096.0, "input_p95": 4096.0, "output_mean": 64.0, "output_p95": 64.0}, {"strategy": "concurrent@2", "input_mean": 4096.0, "input_p95": 4096.0, "output_mean": 64.0, "output_p95": 64.0}, {"strategy": "concurrent@4", "input_mean": 4096.0, "input_p95": 4096.0, "output_mean": 64.0, "output_p95": 64.0}]}, {"key": "words", "label": "Words", "rows": [{"strategy": "concurrent@1", "input_mean": 3426.37037037037, "input_p95": 3440.0, "output_mean": 43.59259259259259, "output_p95": 54.0}, {"strategy": "concurrent@2", "input_mean": 3426.37037037037, "input_p95": 3440.0, "output_mean": 48.18518518518518, "output_p95": 58.0}, {"strategy": "concurrent@4", "input_mean": 3426.37037037037, "input_p95": 3440.0, "output_mean": 46.03703703703703, "output_p95": 53.0}]}, {"key": "characters", "label": "Characters", "rows": [{"strategy": "concurrent@1", "input_mean": 23010.481481481478, "input_p95": 23241.0, "output_mean": 270.74074074074076, "output_p95": 315.0}, {"strategy": "concurrent@2", "input_mean": 23010.481481481478, "input_p95": 23241.0, "output_mean": 286.88888888888886, "output_p95": 339.0}, {"strategy": "concurrent@4", "input_mean": 23010.481481481478, "input_p95": 23241.0, "output_mean": 281.4444444444444, "output_p95": 326.0}]}]}}, "extra_latency_rows": [{"strategy": "concurrent@1", "tpot_p95_ms": 5.0207264721393585, "tpot_p99_ms": 5.029845982789993, "ttfot_p95_ms": 86.80152893066406, "ttfot_p99_ms": 87.799072265625}, {"strategy": "concurrent@2", "tpot_p95_ms": 4.817407578229904, "tpot_p99_ms": 4.8440247774124146, "ttfot_p95_ms": 20.722389221191406, "ttfot_p99_ms": 24.315357208251953}, {"strategy": "concurrent@4", "tpot_p95_ms": 5.453240126371384, "tpot_p99_ms": 5.455028265714645, "ttfot_p95_ms": 25.346994400024414, "ttfot_p99_ms": 25.403261184692383}], "request_size_rows": [{"strategy": "concurrent@1", "prompt_tokens_median": 4096.0, "prompt_tokens_p95": 4096.0, "output_tokens_median": 64.0, "output_tokens_p95": 64.0}, {"strategy": "concurrent@2", "prompt_tokens_median": 4096.0, "prompt_tokens_p95": 4096.0, "output_tokens_median": 64.0, "output_tokens_p95": 64.0}, {"strategy": "concurrent@4", "prompt_tokens_median": 4096.0, "prompt_tokens_p95": 4096.0, "output_tokens_median": 64.0, "output_tokens_p95": 64.0}], "rtt_rows": [], "benchmark_count": 3}};
   </script>
   <script>
 (function () {

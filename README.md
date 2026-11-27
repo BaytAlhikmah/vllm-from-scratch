@@ -6,18 +6,18 @@ The final engine must match upstream commit
 
 See [PLAN.md](PLAN.md) for the implementation order and the scope of each commit.
 
-## Commit 1
+## Commit 2
 
-`LLMEngine` and `ModelRunner` split each request into one prompt prefill and
-one-token decode steps. `Attention` stores contiguous `k_cache` and `v_cache`
-tensors for the active request and clears them between requests. `SamplingParams`,
-`Config`, `Context`, and `Sequence` track request settings, token history, and
-cached positions. The server still holds one lock for a complete request; other
-requests wait.
+`Attention` uses upstream FlashAttention kernels: `flash_attn_varlen_func` for
+prefill over packed tokens and `flash_attn_with_kvcache` for one-token decode.
+`Context` and `ModelRunner` supply cumulative sequence lengths (`cu_seqlens_q`,
+`cu_seqlens_k`, `max_seqlen_q`, `max_seqlen_k`) and decode `context_lens`.
+Storage remains contiguous for one active request, and the server still holds
+one lock per request.
 
 `benchmarks/server.py` supplies the FastAPI completions endpoint.
-`benchmarks/check.py` verifies cached logits, positions, decode attention
-visibility, `SamplingParams`, and cache reset against Hugging Face.
+`benchmarks/check.py` verifies BF16 FlashAttention logits, decode attention
+visibility, `SamplingParams`, and cache reset against Hugging Face BF16 SDPA.
 GuideLLM supplies all benchmark logic.
 
 ## Plain PyTorch Qwen3
@@ -124,7 +124,7 @@ Use this same workload for every engine and commit:
 | Input / output tokens | 4,096 / 64 |
 | Prompt pool | 32 synthetic prompts |
 | Concurrent clients | 1, 2, 4 |
-| Requests per client count | 32 |
+| Warmup / measured requests per client count | 4 / 32 |
 | Temperature | 0.6 |
 | GuideLLM version / seed | 0.8.1 / 42 |
 
@@ -146,7 +146,7 @@ python -m guidellm run \
   --tokenizer "kind=huggingface_auto,model=$MODEL_PATH" \
   --data kind=synthetic_text,prompt_tokens=4096,output_tokens=64 \
   --data-loader kind=pytorch,samples=32 \
-  --profile kind=concurrent \
+  --profile '{"kind":"concurrent","warmup":{"value":4,"mode":"requests"}}' \
   --override profile.streams 1,2,4 \
   --constraint kind=max_requests,count=32 \
   --seed kind=static,value=42 \
@@ -180,6 +180,37 @@ token (TTFT), and inter-token latency (ITL) at the same client count. TTFT inclu
 waiting for the server. These small runs demonstrate behavior; they do not
 establish production capacity. GuideLLM defines the measurement window and metrics.
 
+## Commit 2 results
+
+Measured sequentially on one RTX 5090 with BF16 Qwen3-1.7B, PyTorch 2.9.1/CUDA
+12.8, `flash-attn 2.8.3+cu128torch2.9`, vLLM 0.11.2 (PyTorch 2.9.0/CUDA 12.8),
+and GuideLLM 0.8.1 with **4 warmup requests** + 32 measured requests per
+concurrency level (zero errors, all prompts 4,096 input and 64 output tokens).
+
+| Clients | Commit 0 tok/s | Commit 1 tok/s | Commit 2 tok/s | vLLM tok/s | Commit 1 p95 (s) | Commit 2 p95 (s) | vLLM p95 (s) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 10.16 | 89.05 | 74.33 | 199.28 | 0.722 | 0.921 | 0.321 |
+| 2 | 10.17 | 90.51 | 72.88 | 415.61 | 1.425 | 1.834 | 0.308 |
+| 4 | 10.16 | 90.22 | 71.43 | 737.03 | 2.854 | 3.648 | 0.349 |
+
+Adding 4 warmup requests removes vLLM's cold first-request spike (`50.10` →
+`199.28` tok/s at 1 client; `3.73 ms` p95 ITL, `86.8 ms` p95 TTFT), giving a
+clean steady-state reference going forward. On Commit 2, prefill latency
+improved slightly (`104.4 ms` → `98.2 ms` p95 TTFT at 1 client, close to vLLM's
+`86.8 ms`), while single-request eager decode regressed (`9.79 ms` → `13.05 ms`
+p95 ITL, lowering throughput from `~90` to `~71–74` tok/s). At batch size 1
+without CUDA graphs, `flash_attn_with_kvcache` incurs more per-layer dispatch
+overhead across 28 eager layers than PyTorch's fused SDPA fast path (and Commit
+2 ran on a fresh RTX 5090 host). This commit establishes the upstream
+varlen/kvcache interface required for paged KV blocks (Commit 3) and packed
+continuous batching (Commit 4).
+
+Saved reports (warmed-up Commit 2 nano-vLLM and vLLM 0.11.2):
+[nano-vLLM JSON](benchmarks/results/nanovllm.json),
+[nano-vLLM HTML](benchmarks/results/nanovllm.html),
+[vLLM JSON](benchmarks/results/vllm.json), and
+[vLLM HTML](benchmarks/results/vllm.html).
+
 ## Commit 1 results
 
 Measured on one RTX 5090 with BF16 Qwen3-1.7B, PyTorch 2.9.1/CUDA 12.8, and
@@ -201,11 +232,7 @@ engine still serves one request at a time under a single lock. (vLLM's
 `50.10` tok/s at concurrency 1 includes its 29.81 s cold first request; its
 steady-state 1-client latency of `0.367 s` is roughly 2× faster than Commit 1.)
 
-Saved reports (Commit 1 nano-vLLM and Commit 0 vLLM reference):
-[nano-vLLM JSON](benchmarks/results/nanovllm.json),
-[nano-vLLM HTML](benchmarks/results/nanovllm.html),
-[vLLM JSON](benchmarks/results/vllm.json), and
-[vLLM HTML](benchmarks/results/vllm.html).
+Commit 1 reports are preserved at tag `01-kv-cache`.
 
 ## Commit 0 results
 
@@ -234,8 +261,9 @@ Commit 0 reports are preserved at tag `00-baseline`.
 
 ## Optional validation
 
-The checker compares FP32 cached prefill/decode logits and next-token IDs with
-Hugging Face across 12 passes, and verifies decode attention visibility,
+The checker compares BF16 FlashAttention prefill/decode logits (`atol=0.5, rtol=0.05`;
+observed max abs diff `0.3125`) and exact argmax next-token IDs with Hugging Face
+BF16 SDPA across 12 passes, and verifies decode attention visibility,
 `SamplingParams` (`temperature`, `max_tokens`, `ignore_eos`), and KV cache reset
 between requests:
 
@@ -244,4 +272,4 @@ python -m benchmarks.check --model-path "$MODEL_PATH"
 ```
 
 The license retains upstream attribution. Tag `00-baseline` identifies commit 0;
-tag `01-kv-cache` identifies commit 1.
+tag `01-kv-cache` identifies commit 1; tag `02-flash-attn` identifies commit 2.

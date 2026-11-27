@@ -4,3 +4,4 @@ safetensors==0.8.0
 guidellm==0.8.1
 fastapi==0.162.0
 uvicorn==0.54.0
+flash-attn @ https://github.com/mjun0812/flash-attention-prebuild-wheels/releases/download/v0.9.0/flash_attn-2.8.3%2Bcu128torch2.9-cp312-cp312-linux_x86_64.whl

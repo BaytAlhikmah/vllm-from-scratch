@@ -82,7 +82,7 @@ if [ "$REINSTALL" -eq 1 ]; then
     rm -rf "$NANOVLLM_VENV"
 fi
 if [ ! -x "${NANOVLLM_VENV}/bin/python" ] || \
-   ! "${NANOVLLM_VENV}/bin/python" -c "import torch, transformers, safetensors, guidellm, fastapi, uvicorn" >/dev/null 2>&1; then
+   ! "${NANOVLLM_VENV}/bin/python" -c "import torch, transformers, safetensors, guidellm, fastapi, uvicorn, flash_attn" >/dev/null 2>&1; then
     uv venv --clear --python 3.12 "$NANOVLLM_VENV"
     uv pip install --no-cache --python "${NANOVLLM_VENV}/bin/python" \
         --torch-backend=cu128 -r "${REPO_DIR}/requirements.txt"

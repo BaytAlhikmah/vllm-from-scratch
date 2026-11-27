@@ -1,4 +1,4 @@
-"""Commit 1: one GPU, single-request prefill/decode KV caching, and temperature sampling."""
+"""Commit 2: one GPU, single-request KV caching with upstream FlashAttention metadata."""
 import torch
 
 from nanovllm.config import Config
@@ -38,19 +38,30 @@ class ModelRunner:
                 module.k_cache = module.v_cache = torch.tensor([])  # [0]
 
     def prepare_prefill(self, seqs: list[Sequence]):
-        # Send uncached prompt tokens and their positions to the GPU.
+        # Send uncached prompt tokens, positions, and packed sequence boundaries to the GPU.
         seq, = seqs
-        input_ids = torch.tensor(seq[seq.num_cached_tokens:], dtype=torch.int64, device=self.device)  # [prompt_len]
-        positions = torch.arange(seq.num_cached_tokens, len(seq), dtype=torch.int64, device=self.device)  # [prompt_len]
-        set_context(is_prefill=True)
+        seqlen_q = len(seq) - seq.num_cached_tokens
+        seqlen_k = len(seq)
+        input_ids = torch.tensor(seq[seq.num_cached_tokens:], dtype=torch.int64, device=self.device)       # [seqlen_q]
+        positions = torch.arange(seq.num_cached_tokens, len(seq), dtype=torch.int64, device=self.device)   # [seqlen_q]
+        cu_seqlens_q = torch.tensor([0, seqlen_q], dtype=torch.int32, device=self.device)                  # [2]
+        cu_seqlens_k = torch.tensor([0, seqlen_k], dtype=torch.int32, device=self.device)                  # [2]
+        set_context(
+            True,
+            cu_seqlens_q=cu_seqlens_q,
+            cu_seqlens_k=cu_seqlens_k,
+            max_seqlen_q=seqlen_q,
+            max_seqlen_k=seqlen_k,
+        )
         return input_ids, positions
 
     def prepare_decode(self, seqs: list[Sequence]):
-        # Send only the newest token and its exact sequence position to the GPU.
+        # Send only the newest token, its position, and total cached sequence length to the GPU.
         seq, = seqs
-        input_ids = torch.tensor([seq.last_token], dtype=torch.int64, device=self.device)  # [1]
-        positions = torch.tensor([len(seq) - 1], dtype=torch.int64, device=self.device)    # [1]
-        set_context(is_prefill=False)
+        input_ids = torch.tensor([seq.last_token], dtype=torch.int64, device=self.device)   # [1]
+        positions = torch.tensor([len(seq) - 1], dtype=torch.int64, device=self.device)     # [1]
+        context_lens = torch.tensor([len(seq)], dtype=torch.int32, device=self.device)      # [1]
+        set_context(False, context_lens=context_lens)
         return input_ids, positions
 
     @torch.inference_mode()

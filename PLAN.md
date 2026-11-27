@@ -38,7 +38,7 @@ snapshot and for vLLM. Keep the model snapshot, GPU, BF16 dtype, and settings fi
 | Input / output tokens | 4,096 / 64 |
 | Synthetic prompt pool | 32 prompts |
 | Concurrent clients | 1, 2, 4 |
-| Requests per client count | 32 |
+| Warmup / measured requests per client count | 4 / 32 |
 | Temperature / GuideLLM seed | 0.6 / 42 |
 | GuideLLM version | 0.8.1 |
 
@@ -59,7 +59,7 @@ intact when restoring exact source compatibility.
 | --- | --- | --- | --- |
 | 00 | Serial full-history generation | Establish the basic server and its cost | Complete |
 | 01 | KV caching for one request | Repeated forward passes recalculate earlier tokens | Complete |
-| 02 | Upstream FlashAttention backend | Establish the attention interface used by nano-vLLM | Planned |
+| 02 | Upstream FlashAttention backend | Establish the attention interface used by nano-vLLM | Complete |
 | 03 | Paged KV storage | Cache growth and allocation need explicit ownership | Planned |
 | 04 | Continuous batching and scheduling | A complete request holds the model while others wait | Planned |
 | 05 | Prefix cache reuse | Repeated prompts rebuild the same cached prefix | Planned |

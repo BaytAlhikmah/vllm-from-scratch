@@ -1,4 +1,4 @@
-"""Verify Commit 1 KV caching, positions, SamplingParams, and cache reset in FP32."""
+"""Verify Commit 2 FlashAttention prefill/decode logits, SamplingParams, and cache reset in BF16."""
 import argparse
 from contextlib import closing
 
@@ -29,19 +29,20 @@ def cache_lens(model):
 
 
 def main():
-    # Read the local checkpoint path and load both models in FP32.
+    # Read the local checkpoint path and load both models in BF16 (FlashAttention requires FP16/BF16).
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--model-path', required=True)
     args = parser.parse_args()
     torch.manual_seed(42)
 
     config = Config(args.model_path, max_model_len=8192)
-    runner = ModelRunner(config, dtype=torch.float32)
+    runner = ModelRunner(config, dtype=torch.bfloat16)
     reference = AutoModelForCausalLM.from_pretrained(
-        args.model_path, dtype=torch.float32, attn_implementation='sdpa',
+        args.model_path, dtype=torch.bfloat16, attn_implementation='sdpa',
         local_files_only=True).cuda().eval()
 
-    # 1. Compare cached prefill + decode logits with uncached Hugging Face at 3 lengths.
+    # 1. Compare BF16 FlashAttention prefill + decode logits with Hugging Face BF16 SDPA.
+    max_abs_diff = 0.0
     for length in [1, 7, 32]:
         runner.reset_kv_cache()
         prompt = torch.randint(config.hf_config.vocab_size, (length,))  # [length]
@@ -52,7 +53,10 @@ def main():
             with torch.inference_mode():
                 ids = torch.tensor([seq.token_ids], dtype=torch.int64, device='cuda')  # [1, cur_len]
                 expected = reference(ids, use_cache=False).logits[:, -1]               # [1, vocab_size]
-            torch.testing.assert_close(actual, expected, atol=1e-4, rtol=1e-4)
+            step_diff = (actual.float() - expected.float()).abs().max().item()
+            max_abs_diff = max(max_abs_diff, step_diff)
+            # BF16 accumulation across 28 layers differs slightly between FlashAttention and SDPA.
+            torch.testing.assert_close(actual.float(), expected.float(), atol=5e-1, rtol=5e-2)
             assert torch.equal(actual.argmax(-1), expected.argmax(-1))
             seq.num_cached_tokens = len(seq)
             seq.append_token(expected.argmax(-1).item())
@@ -64,11 +68,11 @@ def main():
     for prompt in ([10, 20, 30, 40, 50], [10, 20, 30, 40, 99]):
         runner.reset_kv_cache()
         seq = Sequence(prompt)
-        cached_logits(runner, seq, is_prefill=True)                  # [1, vocab_size]
+        cached_logits(runner, seq, is_prefill=True)                      # [1, vocab_size]
         seq.num_cached_tokens = len(seq)
         seq.append_token(77)
         decode_out.append(cached_logits(runner, seq, is_prefill=False))  # [1, vocab_size]
-    assert not torch.allclose(decode_out[0], decode_out[1], atol=1e-3, rtol=1e-3)
+    assert not torch.allclose(decode_out[0], decode_out[1], atol=1e-2, rtol=1e-2)
     runner.reset_kv_cache()
 
     # 3. Check SamplingParams (temperature, max_tokens, ignore_eos) and cache reset on close.
@@ -110,7 +114,7 @@ def main():
         assert all(n == 4 for n in cache_lens(runner.model))
     assert all(n == 0 for n in cache_lens(runner.model))
 
-    print('PASS: KV cache logits, positions, decode visibility, SamplingParams, and cache reset all passed.')
+    print(f'PASS: BF16 FlashAttention logits (max abs diff {max_abs_diff:.4f}), next-token IDs, visibility, SamplingParams, and cache reset all passed.')
 
 
 if __name__ == '__main__':
